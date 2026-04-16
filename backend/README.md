@@ -17,6 +17,27 @@ python manage.py create_user --username xedom-todo-backend --password 12345678
 python manage.py runserver 0.0.0.0:8000
 ```
 
+## Deploy on Render (fix `auth_user` missing)
+
+If you see this on Render:
+
+`ProgrammingError: relation "auth_user" does not exist`
+
+it means migrations were not run on the production database.
+
+- In Render, set your **Start Command** to run migrations before Gunicorn:
+
+  ```bash
+  cd backend && bash scripts/render_start.sh
+  ```
+
+- Then redeploy. (This will run `python manage.py migrate --noinput` automatically.)
+- To log into Django admin, create an admin user once (Render Shell):
+
+  ```bash
+  cd backend && python manage.py createsuperuser
+  ```
+
 ## 2) Environment
 
 Create `backend/.env`:
