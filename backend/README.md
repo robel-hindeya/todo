@@ -31,7 +31,7 @@ it means migrations were not run on the production database.
   cd backend && bash scripts/render_start.sh
   ```
 
-- Then redeploy. (This will run `python manage.py migrate --noinput` automatically.)
+- Then redeploy. (This will run `python manage.py migrate --noinput` and `python manage.py collectstatic --noinput` automatically.)
 - To log into Django admin, create an admin user once (Render Shell):
 
   ```bash

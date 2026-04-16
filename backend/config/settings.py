@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import importlib.util
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -8,7 +9,9 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-load_dotenv(BASE_DIR / '.env')
+# Let `backend/.env` override any host-provided environment vars.
+# This avoids surprises where platforms export a generic `DEBUG` variable (e.g. "release").
+load_dotenv(BASE_DIR / '.env', override=True)
 
 
 def env_bool(name: str, default: bool) -> bool:
@@ -21,6 +24,13 @@ def env_bool(name: str, default: bool) -> bool:
 SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-change-me')
 DEBUG = env_bool('DEBUG', True)
 ALLOWED_HOSTS = ['*']
+
+def has_module(name: str) -> bool:
+  return importlib.util.find_spec(name) is not None
+
+
+_want_whitenoise = env_bool('USE_WHITENOISE', not DEBUG)
+USE_WHITENOISE = _want_whitenoise and has_module('whitenoise')
 
 
 def parse_database_url(url: str):
@@ -82,6 +92,9 @@ MIDDLEWARE = [
   'django.contrib.messages.middleware.MessageMiddleware',
   'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+if USE_WHITENOISE:
+  # Must be directly after SecurityMiddleware.
+  MIDDLEWARE.insert(2, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 ROOT_URLCONF = 'config.urls'
 
@@ -117,7 +130,9 @@ USE_I18N = True
 USE_TZ = True
 
 
-STATIC_URL = 'static/'
+# Must be absolute so admin assets resolve correctly (e.g. `/static/admin/...`).
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 MEDIA_URL = '/media/'
