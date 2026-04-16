@@ -131,5 +131,11 @@ REST_FRAMEWORK = {
   'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
 }
 
-if DEBUG:
-  CORS_ALLOW_ALL_ORIGINS = True
+# CORS (mostly relevant for Expo Web / browser clients)
+# - In DEBUG: allow all.
+# - In production: configure either `CORS_ALLOW_ALL_ORIGINS=1` or `CORS_ALLOWED_ORIGINS` (comma-separated).
+CORS_ALLOW_ALL_ORIGINS = DEBUG or env_bool('CORS_ALLOW_ALL_ORIGINS', False)
+if not CORS_ALLOW_ALL_ORIGINS:
+  raw_allowed = os.getenv('CORS_ALLOWED_ORIGINS', '').strip()
+  if raw_allowed:
+    CORS_ALLOWED_ORIGINS = [o.strip() for o in raw_allowed.split(',') if o.strip()]
