@@ -1,35 +1,45 @@
-from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand
+from __future__ import annotations
 
-from api.models import Profile
+from django.contrib.auth import get_user_model
+from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):
-  help = 'Create or update a Django user (and profile).'
+    help = "Create a user (optionally admin) non-interactively."
 
-  def add_arguments(self, parser):
-    parser.add_argument('--username', default='xedom-todo-backend')
-    parser.add_argument('--password', default='12345678')
+    def add_arguments(self, parser):
+        parser.add_argument("--username", required=True)
+        parser.add_argument("--password", required=True)
+        parser.add_argument("--superuser", action="store_true", default=False)
+        parser.add_argument("--update", action="store_true", default=False)
 
-  def handle(self, *args, **options):
-    username = (options.get('username') or '').strip()
-    password = options.get('password') or ''
+    def handle(self, *args, **opts):
+        username = (opts["username"] or "").strip()
+        password = opts["password"] or ""
+        make_super = bool(opts["superuser"])
+        allow_update = bool(opts["update"])
 
-    if not username:
-      self.stderr.write(self.style.ERROR('Username is required.'))
-      return
-    if len(password) < 4:
-      self.stderr.write(self.style.ERROR('Password must be at least 4 characters.'))
-      return
+        if not username:
+            raise CommandError("--username is required")
+        if not password:
+            raise CommandError("--password is required")
 
-    user, created = User.objects.get_or_create(username=username)
-    user.set_password(password)
-    user.save()
+        User = get_user_model()
+        existing = User.objects.filter(username__iexact=username).first()
+        if existing and not allow_update:
+            raise CommandError("User already exists. Re-run with --update to reset password/flags.")
 
-    Profile.objects.get_or_create(user=user, defaults={'display_name': username, 'updated_at_ms': 0})
+        if existing:
+            user = existing
+            user.username = username
+        else:
+            user = User(username=username)
 
-    if created:
-      self.stdout.write(self.style.SUCCESS(f'Created user: {username}'))
-    else:
-      self.stdout.write(self.style.SUCCESS(f'Updated user password: {username}'))
+        user.set_password(password)
+        if make_super:
+            user.is_staff = True
+            user.is_superuser = True
+        user.save()
+
+        self.stdout.write(self.style.SUCCESS(f"OK: created/updated user '{username}'"))
 

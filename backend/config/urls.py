@@ -1,25 +1,24 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import include, path
 
 
 def root(_request):
-  return redirect('/admin/', permanent=False)
+    return redirect("/admin/")
 
 
 def favicon(_request):
-  return HttpResponse(status=204)
+    # This backend is API-first; returning 204 avoids noisy 404s in logs.
+    return HttpResponse(status=204)
 
+def health(_request):
+    return JsonResponse({"ok": True})
 
 urlpatterns = [
-  path('', root),
-  path('favicon.ico', favicon),
-  path('admin/', admin.site.urls),
-  path('api/', include('api.urls')),
+    path("", root),
+    path("favicon.ico", favicon),
+    path("healthz", health),
+    path("admin/", admin.site.urls),
+    path("api/", include("api.urls")),
 ]
-
-if settings.DEBUG:
-  urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

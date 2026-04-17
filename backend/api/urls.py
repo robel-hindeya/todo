@@ -1,14 +1,12 @@
 from django.urls import path
-from rest_framework_simplejwt.views import TokenRefreshView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .views import MeAvatarView, MeView, SignupView, SyncView, TokenView
+from .views import SignUpView, SyncView
 
 urlpatterns = [
-  path('auth/signup', SignupView.as_view()),
-  path('auth/token', TokenView.as_view()),
-  path('auth/token/refresh', TokenRefreshView.as_view()),
-  path('me', MeView.as_view()),
-  path('me/avatar', MeAvatarView.as_view()),
-  path('sync', SyncView.as_view()),
+    path("auth/signup", SignUpView.as_view()),
+    path("auth/token", TokenObtainPairView.as_view()),
+    path("auth/token/refresh", TokenRefreshView.as_view()),
+    path("sync", SyncView.as_view()),
 ]
 

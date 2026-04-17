@@ -1,8 +1,7 @@
 from django.contrib import admin
 
-from .models import Note, Profile, Task
+from .models import NoteItem, TaskItem
 
-admin.site.register(Profile)
-admin.site.register(Task)
-admin.site.register(Note)
+admin.site.register(TaskItem)
+admin.site.register(NoteItem)
 
