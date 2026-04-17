@@ -5,6 +5,7 @@ import importlib.util
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -18,19 +19,46 @@ def env_bool(name: str, default: bool) -> bool:
   raw = os.getenv(name)
   if raw is None:
     return default
-  return raw.strip().lower() in ('1', 'true', 'yes', 'on')
+  raw = raw.strip().lower()
+  if raw in ('1', 'true', 'yes', 'on'):
+    return True
+  if raw in ('0', 'false', 'no', 'off'):
+    return False
+  return default
 
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-change-me')
-DEBUG = env_bool('DEBUG', True)
-ALLOWED_HOSTS = ['*']
+ON_RENDER = bool(os.getenv('RENDER_EXTERNAL_URL', '').strip()) or env_bool('RENDER', False)
+DEBUG = env_bool('DEBUG', not ON_RENDER)
+
+def _hosts_from_env_csv(value: str) -> list[str]:
+  return [h.strip() for h in value.split(',') if h.strip()]
+
+
+raw_hosts = os.getenv('ALLOWED_HOSTS', '').strip()
+if raw_hosts:
+  ALLOWED_HOSTS = _hosts_from_env_csv(raw_hosts)
+elif DEBUG:
+  ALLOWED_HOSTS = ['*']
+else:
+  # Production-safe defaults: include the known Render hostname and common local hosts.
+  # Prefer setting `ALLOWED_HOSTS` explicitly on Render.
+  ALLOWED_HOSTS = ['xedom-todo-backend.onrender.com', 'localhost', '127.0.0.1', '0.0.0.0', '[::1]']
+
+  # Render often provides the external URL; if present, allow that host too.
+  render_external_url = os.getenv('RENDER_EXTERNAL_URL', '').strip()
+  if render_external_url:
+    parsed = urlparse(render_external_url)
+    if parsed.hostname and parsed.hostname not in ALLOWED_HOSTS:
+      ALLOWED_HOSTS.append(parsed.hostname)
 
 def has_module(name: str) -> bool:
   return importlib.util.find_spec(name) is not None
 
 
-_want_whitenoise = env_bool('USE_WHITENOISE', not DEBUG)
-USE_WHITENOISE = _want_whitenoise and has_module('whitenoise')
+USE_WHITENOISE = env_bool('USE_WHITENOISE', ON_RENDER or not DEBUG)
+if USE_WHITENOISE and not has_module('whitenoise'):
+  raise ImproperlyConfigured("WhiteNoise is enabled but not installed. Install `whitenoise` and redeploy.")
 
 
 def parse_database_url(url: str):
@@ -132,7 +160,9 @@ USE_TZ = True
 
 # Must be absolute so admin assets resolve correctly (e.g. `/static/admin/...`).
 STATIC_URL = '/static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+if USE_WHITENOISE and not DEBUG:
+  STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 MEDIA_URL = '/media/'

@@ -7,7 +7,11 @@ echo "Running migrations..."
 python manage.py migrate --noinput
 
 echo "Collecting static files..."
-python manage.py collectstatic --noinput
+python manage.py collectstatic --noinput --clear
+
+if [ ! -f "staticfiles/admin/css/nav_sidebar.css" ]; then
+  echo "WARNING: admin static file missing: staticfiles/admin/css/nav_sidebar.css"
+fi
 
 echo "Starting gunicorn..."
 exec gunicorn config.wsgi:application \

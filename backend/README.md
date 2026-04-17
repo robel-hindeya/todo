@@ -38,6 +38,26 @@ it means migrations were not run on the production database.
   cd backend && python manage.py createsuperuser
   ```
 
+### Admin CSS/JS broken on Render (MIME type `text/html`)
+
+If Django admin loads but looks unstyled and DevTools shows errors like:
+
+- `Refused to apply style because MIME type is 'text/html'`
+- `404 /static/admin/...`
+
+it means your app is returning an HTML 404 page for static asset URLs (so the browser refuses to treat it as CSS/JS).
+
+This repo serves static files in production using **WhiteNoise** + `collectstatic`:
+
+- `whitenoise.middleware.WhiteNoiseMiddleware` is enabled when `DEBUG=0`
+- `python manage.py collectstatic --noinput` runs in `scripts/render_start.sh`
+- static assets end up in `backend/staticfiles/` (`STATIC_ROOT`)
+
+Render env vars to set:
+
+- `DEBUG=0`
+- `ALLOWED_HOSTS=xedom-todo-backend.onrender.com`
+
 ## 2) Environment
 
 Create `backend/.env`:
