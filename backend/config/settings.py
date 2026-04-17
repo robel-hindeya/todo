@@ -29,34 +29,58 @@ def env_bool(name: str, default: bool) -> bool:
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-change-me')
 ON_RENDER = bool(os.getenv('RENDER_EXTERNAL_URL', '').strip()) or env_bool('RENDER', False)
+
+
+def _csv_list(value: str) -> list[str]:
+  return [v.strip() for v in value.split(',') if v.strip()]
+
+
+def _add_unique(items: list[str], value: str | None) -> None:
+  if not value:
+    return
+  if value in items:
+    return
+  items.append(value)
+
+
 DEBUG = env_bool('DEBUG', not ON_RENDER)
-
-def _hosts_from_env_csv(value: str) -> list[str]:
-  return [h.strip() for h in value.split(',') if h.strip()]
-
 
 raw_hosts = os.getenv('ALLOWED_HOSTS', '').strip()
 if raw_hosts:
-  ALLOWED_HOSTS = _hosts_from_env_csv(raw_hosts)
+  ALLOWED_HOSTS = _csv_list(raw_hosts)
 elif DEBUG:
   ALLOWED_HOSTS = ['*']
 else:
-  # Production-safe defaults: include the known Render hostname and common local hosts.
-  # Prefer setting `ALLOWED_HOSTS` explicitly on Render.
-  ALLOWED_HOSTS = ['xedom-todo.onrender.com', 
-                  'localhost', 
-                  '127.0.0.1', '0.0.0.0', '[::1]']
-  
-  CSRF_TRUSTED_ORIGINS = [
-    "https://xedom-todo.onrender.com"
-]
+  # In production, prefer setting `ALLOWED_HOSTS` explicitly.
+  # On Render, allow Render subdomains by default to avoid 400 DisallowedHost.
+  ALLOWED_HOSTS: list[str] = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]']
+  if ON_RENDER:
+    ALLOWED_HOSTS.insert(0, '.onrender.com')
 
-  # Render often provides the external URL; if present, allow that host too.
   render_external_url = os.getenv('RENDER_EXTERNAL_URL', '').strip()
   if render_external_url:
     parsed = urlparse(render_external_url)
-    if parsed.hostname and parsed.hostname not in ALLOWED_HOSTS:
-      ALLOWED_HOSTS.append(parsed.hostname)
+    _add_unique(ALLOWED_HOSTS, parsed.hostname)
+
+# CSRF: required for Django admin POSTs (login, forms) when DEBUG=0 over HTTPS.
+raw_csrf_trusted = os.getenv('CSRF_TRUSTED_ORIGINS', '').strip()
+if raw_csrf_trusted:
+  CSRF_TRUSTED_ORIGINS = _csv_list(raw_csrf_trusted)
+elif ON_RENDER:
+  render_external_url = os.getenv('RENDER_EXTERNAL_URL', '').strip()
+  parsed = urlparse(render_external_url) if render_external_url else None
+  if parsed and parsed.hostname:
+    CSRF_TRUSTED_ORIGINS = [f'https://{parsed.hostname}']
+
+# Render runs behind a proxy (TLS termination).
+if ON_RENDER:
+  SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+  USE_X_FORWARDED_HOST = True
+  SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', True)
+
+if not DEBUG:
+  SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', True)
+  CSRF_COOKIE_SECURE = env_bool('CSRF_COOKIE_SECURE', True)
 
 def has_module(name: str) -> bool:
   return importlib.util.find_spec(name) is not None
