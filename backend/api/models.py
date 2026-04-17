@@ -43,3 +43,13 @@ class NoteItem(models.Model):
             models.UniqueConstraint(fields=["user", "client_id"], name="uniq_note_user_client_id")
         ]
 
+
+class TodoItem(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    title = models.CharField(max_length=200)
+    done = models.BooleanField(default=False)
+    created_at_ms = models.BigIntegerField()
+    updated_at_ms = models.BigIntegerField()
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "-updated_at_ms"])]

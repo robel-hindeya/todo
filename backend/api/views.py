@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import NoteItem, TaskItem
+from .models import NoteItem, TaskItem, TodoItem
 
 User = get_user_model()
 
@@ -287,3 +287,42 @@ class SyncView(APIView):
                 ],
             )
 
+
+class TodosView(APIView):
+    def get(self, request):
+        qs = TodoItem.objects.filter(user=request.user).order_by("-updated_at_ms", "-id")
+        return Response(
+            [
+                {
+                    "id": t.id,
+                    "title": t.title,
+                    "done": t.done,
+                    "createdAt": t.created_at_ms,
+                    "updatedAt": t.updated_at_ms,
+                }
+                for t in qs
+            ]
+        )
+
+    def post(self, request):
+        title = _as_str(request.data.get("title", "")).strip()
+        if not title:
+            return Response({"detail": "title is required"}, status=400)
+        now_ms = _now_ms()
+        todo = TodoItem.objects.create(
+            user=request.user,
+            title=title,
+            done=bool(request.data.get("done", False)),
+            created_at_ms=_as_int(request.data.get("createdAt"), now_ms),
+            updated_at_ms=_as_int(request.data.get("updatedAt"), now_ms),
+        )
+        return Response(
+            {
+                "id": todo.id,
+                "title": todo.title,
+                "done": todo.done,
+                "createdAt": todo.created_at_ms,
+                "updatedAt": todo.updated_at_ms,
+            },
+            status=201,
+        )

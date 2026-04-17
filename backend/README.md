@@ -36,6 +36,8 @@ make venv install migrate run
 - `POST /api/auth/token` -> `{ "access": "...", "refresh": "..." }`
 - `POST /api/auth/token/refresh` -> `{ "access": "..." }`
 - `POST /api/sync` (Bearer token) -> `{ "tasks": [...], "notes": [...] }`
+- `GET /api/todos/` (Bearer token) -> `[ { "id": 1, "title": "...", ... } ]`
+- `POST /api/todos/` (Bearer token) -> `{ "title": "..." }`
 
 ## Smoke test
 
