@@ -43,7 +43,13 @@ elif DEBUG:
 else:
   # Production-safe defaults: include the known Render hostname and common local hosts.
   # Prefer setting `ALLOWED_HOSTS` explicitly on Render.
-  ALLOWED_HOSTS = ['xedom-todo-backend.onrender.com', 'localhost', '127.0.0.1', '0.0.0.0', '[::1]']
+  ALLOWED_HOSTS = ['xedom-todo.onrender.com', 
+                  'localhost', 
+                  '127.0.0.1', '0.0.0.0', '[::1]']
+  
+  CSRF_TRUSTED_ORIGINS = [
+    "https://xedom-todo.onrender.com"
+]
 
   # Render often provides the external URL; if present, allow that host too.
   render_external_url = os.getenv('RENDER_EXTERNAL_URL', '').strip()
