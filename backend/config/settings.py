@@ -43,7 +43,7 @@ def _add_unique(items: list[str], value: str | None) -> None:
   items.append(value)
 
 
-DEBUG = env_bool('DEBUG', not ON_RENDER)
+DEBUG = env_bool('DEBUG', False if ON_RENDER else True)
 
 raw_hosts = os.getenv('ALLOWED_HOSTS', '').strip()
 if raw_hosts:
@@ -51,12 +51,15 @@ if raw_hosts:
 elif DEBUG:
   ALLOWED_HOSTS = ['*']
 else:
-  # In production, prefer setting `ALLOWED_HOSTS` explicitly.
-  # On Render, allow Render subdomains by default to avoid 400 DisallowedHost.
-  ALLOWED_HOSTS: list[str] = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]']
-  if ON_RENDER:
-    ALLOWED_HOSTS.insert(0, '.onrender.com')
+  # Production-safe defaults for Render.
+  ALLOWED_HOSTS = [
+    'xedom-todo.onrender.com',
+    '.onrender.com',
+    'localhost',
+    '127.0.0.1',
+  ]
 
+  # If Render provides the external URL, allow that host too (covers renamed services / custom domains).
   render_external_url = os.getenv('RENDER_EXTERNAL_URL', '').strip()
   if render_external_url:
     parsed = urlparse(render_external_url)
@@ -67,10 +70,14 @@ raw_csrf_trusted = os.getenv('CSRF_TRUSTED_ORIGINS', '').strip()
 if raw_csrf_trusted:
   CSRF_TRUSTED_ORIGINS = _csv_list(raw_csrf_trusted)
 elif ON_RENDER:
+  CSRF_TRUSTED_ORIGINS = [
+    'https://xedom-todo.onrender.com',
+    'https://*.onrender.com',
+  ]
   render_external_url = os.getenv('RENDER_EXTERNAL_URL', '').strip()
   parsed = urlparse(render_external_url) if render_external_url else None
   if parsed and parsed.hostname:
-    CSRF_TRUSTED_ORIGINS = [f'https://{parsed.hostname}']
+    _add_unique(CSRF_TRUSTED_ORIGINS, f'https://{parsed.hostname}')
 
 # Render runs behind a proxy (TLS termination).
 if ON_RENDER:
